@@ -1,0 +1,27 @@
+# Local Python and notebook state
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Competition data, predictions and model artifacts
+data/
+artifacts/
+catboost_info/
+*.csv
+*.parquet
+*.zip
+*.cbm
+*.joblib
+*.pkl
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+.kaggle/
+kaggle.json
+access_token
+.aws/
+.codex/

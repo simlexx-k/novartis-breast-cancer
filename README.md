@@ -2,22 +2,24 @@
 
 [Competition](https://www.kaggle.com/competitions/novartis-breastcancer) · [Data dictionary](https://www.kaggle.com/competitions/novartis-breastcancer/data) · [Evaluation](https://www.kaggle.com/competitions/novartis-breastcancer/overview/evaluation) · [Rules](https://www.kaggle.com/competitions/novartis-breastcancer/rules)
 
-Rank patients by the risk of earlier progression using information available through day 99. Higher scores mean earlier expected progression. This is a competition model and has no clinical validation.
+This [Kaggle notebook](novartis.ipynb) ranks patients by risk of earlier breast cancer progression using records through day 99. It combines Cox regression, CatBoost and XGBoost. Higher scores mean earlier expected progression.
+
+The selected ensemble achieved a **mean C-index of 0.6402** in repeated cross-validation on the observational registry. The clinical trial cohort contributes half of Kaggle's score and has no labeled examples in training. The model has no clinical validation.
 
 ## Run locally
 
-The WSL workspace already contains the data and Python environment. From the project directory run `make validate` for cross-validation and `make check` to test the code and execute the notebook.
-
-For a fresh installation on Ubuntu with Python 3.14 and an authenticated Kaggle CLI, use these commands.
+The pipeline was tested on Ubuntu under WSL with Python 3.14 and GNU Make. Install the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli), authenticate and accept the [competition rules](https://www.kaggle.com/competitions/novartis-breastcancer/rules) before downloading data.
 
 ```bash
+git clone https://github.com/simlexx-k/novartis-breast-cancer.git
+cd novartis-breast-cancer
 make setup
 make data
 make validate
 make check
 ```
 
-The CLI defaults to `~/.local/bin/kaggle`. Override with `make data KAGGLE=/path/to/kaggle`. Keep the archive, patient data and prediction artifacts private. Both `data/` and `artifacts/` are excluded from version control.
+The Makefile looks for `kaggle` on your PATH and falls back to `~/.local/bin/kaggle`. Override with `make data KAGGLE=/path/to/kaggle`. Keep the archive, patient data and predictions private. Git ignores both `data/` and `artifacts/`.
 
 ## Data and validation
 
@@ -38,7 +40,7 @@ The 1,146 training patients come from an observational registry. There are 606 p
 
 `models.py` fits ridge-penalized Cox regression with Breslow ties and two boosted Cox models. For both tree libraries negative follow-up times encode right censoring. The ensemble averages the three within-study risk ranks. Only the expanded Cox model participates in the blend.
 
-`validate.py` runs five patient folds stratified by event status with three split seeds. Each fold learns its preprocessing from its own training subset. Harrell's C is computed within each study and averaged equally across studies. The hidden trial cohort accounts for half of the competition score and has no labeled examples here. Local validation can only estimate the registry component.
+`validate.py` runs five patient folds stratified by event status with three split seeds. Each fold learns its preprocessing from its own training subset. Kaggle computes Harrell's C within each study and averages the two scores equally.
 
 ## Local results
 
@@ -63,4 +65,3 @@ See `artifacts/metrics.csv` for unrounded results, `artifacts/folds.csv` for spl
 `make notebook` rebuilds [novartis.ipynb](novartis.ipynb) from the Python sources. Edit those sources first. `make check` compares the notebook's predictions with `artifacts/submission.csv`. The local CSV contains synthetic cases only.
 
 For a scored run, import the notebook into the competition, attach `novartis-breastcancer`, disable internet, and save a full run. The notebook reads the current test IDs, computes predictions and writes `submission.csv` in the working directory. Submit the saved notebook version through Kaggle.
-# novartis-breast-cancer
