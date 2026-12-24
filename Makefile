@@ -226,3 +226,10 @@ test-v15:
 
 v15 v15-quick v15-domains: test-v15 peak-source
 	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v15_experiment.py $(if $(filter v15,$@),full,$(subst v15-,,$@))
+
+.PHONY: test-v16 v16 v16-quick v16-domains
+test-v16:
+	$(PYTHON) -m unittest -v test_v14 test_v15 test_v16
+
+v16 v16-quick v16-domains: test-v16 peak-source
+	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v16_experiment.py $(if $(filter v16,$@),full,$(subst v16-,,$@))

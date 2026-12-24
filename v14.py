@@ -73,7 +73,7 @@ def design(train, query):
                  .clip(-4, 4).to_numpy(float) for frame in (train, query))
 
 
-def correct(x, z, base, test, i, j):
+def correct(x, z, base, test, i, j, *, weights=None):
     # A fixed rank offset preserves the baseline when the correction is zero.
     offset = 3 * (base[i] - base[j])
     if not len(i):
@@ -81,12 +81,22 @@ def correct(x, z, base, test, i, j):
     if not x.shape[1]:
         return test.copy()
 
+    if weights is not None:
+        weights = np.asarray(weights, dtype=float)
+        if weights.shape != i.shape or not np.isfinite(weights).all() or min(weights) <= 0:
+            raise ValueError("Expected positive finite pair weights")
+        weights = weights / weights.mean()
+
     def objective(w):
         delta = x @ w
         margin = offset + delta[i] - delta[j]
         d = -expit(-margin) / len(i)
+        loss = np.logaddexp(0, -margin)
+        if weights is not None:
+            d *= weights
+            loss *= weights
         gradient = np.bincount(i, d, len(x)) - np.bincount(j, d, len(x))
-        return np.logaddexp(0, -margin).mean() + .25*(w @ w), x.T @ gradient + .5*w
+        return loss.mean() + .25*(w @ w), x.T @ gradient + .5*w
 
     fit = minimize(objective, np.zeros(x.shape[1]), jac=True, method="L-BFGS-B")
     if not fit.success:
