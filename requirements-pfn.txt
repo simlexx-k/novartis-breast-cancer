@@ -1,0 +1,5 @@
+# Tested with the Kaggle v0.1 offline inference bundle on Linux x86_64.
+# Install torch separately from the CPU wheel index (make pfn-setup).
+huggingface-hub==2.8.0
+omegaconf==2.4.0
+tqdm==4.70.2

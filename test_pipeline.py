@@ -10,10 +10,37 @@ from scipy.optimize import check_grad
 from features import ID, SHARED, TARGETS, load_split, read_table, visit_features
 from models import cox_loss
 from predict import make_submission
+from ranking import comparable_pairs, pair_risk, panel_ranks, scale_panel
 from validate import concordance, score
 
 
 class SurvivalTests(unittest.TestCase):
+    def test_pair_orientation_and_same_day_censoring(self):
+        times = np.array([1, 2, 2, 2, 4])
+        events = np.array([0, 1, 1, 0, 1])
+        i, j = comparable_pairs(times, events)
+        self.assertEqual(set(zip(i, j)), {(1, 3), (2, 3), (1, 4), (2, 4)})
+        x = np.array([[0.], [1.], [1.], [-1.], [-1.]])
+        for quadratic in (False, True):
+            risk = pair_risk(x, x, times, events, quadratic=quadratic)
+            self.assertTrue(np.all(risk[i] > risk[j]))
+
+    def test_ranks_are_study_specific(self):
+        predictions = pd.DataFrame({"x": [0., 1., 5., 4.], "y": [2., 3., 10., 10.]})
+        study = pd.Series([2, 2, 1, 1])
+        result = panel_ranks(predictions, study)
+        np.testing.assert_allclose(result, [.5, 1., .875, .625])
+        with self.assertRaises(ValueError):
+            panel_ranks(predictions, study.iloc[::-1])
+
+    def test_preprocessing_only_uses_fit_patients(self):
+        fit = pd.DataFrame({"x": [1., 2., 3.], "empty": [np.nan] * 3})
+        val = pd.DataFrame({"x": [np.nan, 1e6], "empty": [np.nan, 0.]})
+        train, valid = scale_panel(fit, val)
+        np.testing.assert_allclose(valid[0], train[1])
+        np.testing.assert_allclose(valid[1], train[2])
+        self.assertTrue(np.isfinite(valid).all())
+
     def test_direction_and_prediction_ties(self):
         args = ([1, 2, 3], [1, 1, 0])
         self.assertEqual(concordance(*args, [3, 2, 1]), 1)
