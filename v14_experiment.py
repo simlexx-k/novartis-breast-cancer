@@ -9,7 +9,10 @@ from v14 import anatomy, challenge, trajectory
 
 def reference(path, column):
     frame = pd.read_csv(path, dtype={ID: str})
-    return frame.set_index(["split", "seed", "fold", ID], verify_integrity=True)[column].sort_index()
+    scores = frame.set_index(["split", "seed", "fold", ID])[column]
+    if not scores.index.is_unique:
+        raise ValueError(f"Duplicate held-out prediction in {path}")
+    return scores.sort_index()
 
 
 def evaluate(p, history, jobs, predict, clinical, refs, out):
