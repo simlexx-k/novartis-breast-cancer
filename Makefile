@@ -233,3 +233,13 @@ test-v16:
 
 v16 v16-quick v16-domains: test-v16 peak-source
 	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v16_experiment.py $(if $(filter v16,$@),full,$(subst v16-,,$@))
+
+.PHONY: test-v17 v17-compare v17
+test-v17:
+	$(PYTHON) -m unittest -v test_v17
+
+v17-compare: test-v17
+	umask 077 && $(PYTHON) v17_compare.py
+
+v17: v17-compare peak-source
+	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v17_notebook.py
