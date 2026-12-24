@@ -17,7 +17,7 @@ DEST = Path("artifacts/v17")
 
 
 def load_blocks(path, p, jobs):
-    f = pd.read_csv(path, dtype={ID:str}, float_precision="round_trip")
+    f = pd.read_csv(path, dtype={ID:str}, converters={name: float for name in NAMES})
     keys = ["split","seed","fold"]
     blocks = {k:b.set_index(ID) for k,b in f.groupby(keys)}
     expected = {(s,n,k):p.index[b] for s,n,k,_,b in jobs}
