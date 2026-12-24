@@ -212,3 +212,10 @@ probit-ablation-report:
 check-probit-subset: peak-source
 	$(PYTHON) probit_features.py subset
 	$(PYTHON) build_notebook.py --probit-features subset --check
+
+.PHONY: test-v14 v14 v14-quick v14-references
+test-v14:
+	$(PYTHON) -m unittest -v test_v14
+
+v14 v14-quick v14-references: test-v14 peak-source
+	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v14_experiment.py $(if $(filter v14-quick,$@),--quick) $(if $(filter v14-references,$@),--references)
