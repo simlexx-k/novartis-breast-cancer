@@ -219,3 +219,10 @@ test-v14:
 
 v14 v14-quick v14-references: test-v14 peak-source
 	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v14_experiment.py $(if $(filter v14-quick,$@),--quick) $(if $(filter v14-references,$@),--references)
+
+.PHONY: test-v15 v15 v15-quick v15-domains
+test-v15:
+	$(PYTHON) -m unittest -v test_v14 test_v15
+
+v15 v15-quick v15-domains: test-v15 peak-source
+	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v15_experiment.py $(if $(filter v15,$@),full,$(subst v15-,,$@))
