@@ -84,8 +84,14 @@ import os
 import numpy as np
 import pandas as pd
 ID = "USUBJID"
+from pathlib import Path
+def find_data_root():
+    raise FileNotFoundError("Cannot locate novartis-breastcancer data directory.")
+ROOT = find_data_root()
 if __name__=="__main__":
-    test = pd.read_csv(os.path.join(os.environ["NBC_DATA"],"test.csv"))
+    assert ROOT == Path(os.environ["NBC_DATA"]) == Path.cwd()
+    assert (ROOT/"train.csv").is_file() and (ROOT/"sample_submission.csv").is_file()
+    test = pd.read_csv(ROOT/"test.csv")
     assert "PROGRESS" not in test
     t2s, W_T2, idx2 = dict(a=[0,1]),dict(a=1.),np.arange(2)
     pred = np.array([.5,1.])

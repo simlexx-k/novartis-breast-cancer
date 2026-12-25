@@ -54,7 +54,10 @@ def replay(fit, val, cache, weights):
                 job = subprocess.run([sys.executable,"worker.py",SOURCE_SHA],cwd=tmp,
                                      stdout=log,stderr=subprocess.STDOUT)
             if job.returncode:
-                raise RuntimeError(f"V13 registry replay failed. See {cache}/{key}.log")
+                log_path = cache/f"{key}.log"
+                lines = log_path.read_text(errors="replace").splitlines()
+                reason = lines[-1][:400] if lines else f"exit {job.returncode}"
+                raise RuntimeError(f"V13 registry replay failed. {reason}\nSee {log_path}")
             tmpfile = path.with_suffix(".tmp")
             tmpfile.write_bytes((folder/"terms.csv").read_bytes())
             tmpfile.replace(path)

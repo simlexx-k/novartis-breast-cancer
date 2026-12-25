@@ -51,6 +51,12 @@ if __name__=="__main__":
     expected = sys.argv.pop()
     if hashlib.sha256(source.encode()).hexdigest()!=expected:
         raise ValueError("Unexpected reference")
+    # NBC_DATA controls embedded common.py, but V13 has a separate outer finder.
+    # Redirect that assignment only in the verified, in-memory fold copy.
+    marker = "\nROOT = find_data_root()\n"
+    if source.count(marker)!=1:
+        raise ValueError("Unexpected V13 data-root assignment")
+    source = source.replace(marker, "\nROOT = Path.cwd()\n")
     weights = json.loads(Path("weights.json").read_text())
     ids = pd.Index(pd.read_csv("test.csv",dtype={ID:str})[ID])
     capture(source,weights,ids,"submission.csv").to_csv("terms.csv",index_label=ID)
