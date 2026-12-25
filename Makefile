@@ -261,3 +261,19 @@ v18: v18b v18a
 .PHONY: v18c
 v18c: test-v18
 	umask 077 && $(PYTHON) v18c.py
+
+.PHONY: test-v19 v19c v19-smoke v19-quick v19b v19a v19
+test-v19:
+	$(PYTHON) -m unittest -v test_v19
+
+v19c: test-v19
+	umask 077 && OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 $(PYTHON) v19.py time
+
+v19-smoke v19-quick v19b: test-v19 peak-source
+	umask 077 && OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 $(PYTHON) v19.py $(if $(filter v19b,$@),full,$(subst v19-,,$@))
+
+v19a: test-v19 peak-source
+	umask 077 && $(PYTHON) build_v19.py
+
+v19: v19c v19b
+	umask 077 && $(PYTHON) build_v19.py
