@@ -243,3 +243,8 @@ v17-compare: test-v17
 
 v17: v17-compare peak-source
 	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) v17_notebook.py
+
+.PHONY: audit-v17
+audit-v17:
+	$(PYTHON) -m unittest -v test_audit_v17
+	umask 077 && $(PYTHON) audit_v17.py
