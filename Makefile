@@ -248,3 +248,16 @@ v17: v17-compare peak-source
 audit-v17:
 	$(PYTHON) -m unittest -v test_audit_v17
 	umask 077 && $(PYTHON) audit_v17.py
+
+.PHONY: test-v18 v18a v18b v18
+test-v18:
+	$(PYTHON) -m unittest -v test_v18
+
+v18a v18b: test-v18 peak-source
+	umask 077 && OMP_NUM_THREADS=1 $(PYTHON) build_v18.py $(subst v18,,$@)
+
+v18: v18b v18a
+
+.PHONY: v18c
+v18c: test-v18
+	umask 077 && $(PYTHON) v18c.py
