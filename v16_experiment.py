@@ -40,13 +40,16 @@ def cached_predict(predict, folder, fingerprint):
     return run
 
 
-def fingerprint(root, source_sha):
+def fingerprint(root, source_sha, *, prior_code=None):
     digest = hashlib.sha256((sys.version+source_sha).encode())
     for package in ("numpy", "pandas", "scipy", "scikit-learn", "catboost", "torch"):
         digest.update(version(package).encode())
     for path in [root/"train.csv", *sorted((root/"train").glob("*.csv")), *sorted(Path(".").glob("*.py"))]:
         digest.update(path.name.encode())
-        digest.update(hashlib.sha256(path.read_bytes()).digest())
+        if prior_code and path.parent == Path(".") and path.name in prior_code:
+            digest.update(bytes.fromhex(prior_code[path.name]))
+        else:
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
 
 

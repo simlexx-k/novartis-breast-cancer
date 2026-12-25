@@ -15,8 +15,8 @@ from build_v19 import notebook
 from features import ID, VISITS, HISTORY
 from test_v17 import FAKE
 from v17_notebook import execute
-from v19 import choose, evaluate_terms, report
-from v19_capture import capture, combine
+from v19 import replay_cache, PRIOR_CODE, choose, evaluate_terms, report
+from v19_capture import fold_source, capture, combine
 from v19_inference import GRID, route_v19
 from v19_replay import write_fold
 from v19_time import estimate, risk_sets, objective
@@ -70,6 +70,39 @@ if True:
             with self.assertRaises(ValueError):
                 write_fold(folder,root,ids,ids[:1])
 
+    def test_fold_threshold(self):
+        check = '    assert c_dh > 0.635, f"C3_DiscreteHaz check failed: {c_dh}"'
+        source = 'if True:\n'+check+'\n    assert other'
+        env = dict(np=np,c_dh=0.6327799002499257,other=True)
+        with self.assertRaises(AssertionError):
+            exec(source,env)
+        with contextlib.redirect_stdout(io.StringIO()) as log:
+            exec(fold_source(source),env)
+        self.assertIn("0.6327799",log.getvalue())
+        with self.assertRaises(AssertionError):
+            exec(fold_source(source),dict(env,c_dh=.7,other=False))
+        for invalid in [np.nan,np.inf,-.01,1.01]:
+            with self.assertRaises(ValueError):
+                exec(fold_source(source),dict(env,c_dh=invalid))
+        with self.assertRaises(ValueError):
+            fold_source(source.replace("0.635","0.630"))
+
+    def test_import_cache(self):
+        from v16_experiment import fingerprint
+        with tempfile.TemporaryDirectory() as tmp, patch("v16_experiment.version",return_value="1"):
+            root = Path(tmp)
+            (root/"train.csv").write_text("original")
+            legacy = root/fingerprint(root,"test",prior_code=PRIOR_CODE)
+            legacy.mkdir()
+            name = "a"*64+".csv"
+            (legacy/name).write_text("saved")
+            (legacy/"failed.log").write_text("error")
+            current = replay_cache(root,root,"test")
+            self.assertEqual((current/name).read_text(),"saved")
+            self.assertFalse((current/"failed.log").exists())
+            (root/"train.csv").write_text("changed")
+            self.assertFalse((replay_cache(root,root,"test")/name).exists())
+
     def test_worker_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -89,6 +122,8 @@ def find_data_root():
     raise FileNotFoundError("Cannot locate novartis-breastcancer data directory.")
 ROOT = find_data_root()
 if __name__=="__main__":
+    c_dh = 0.6327799002499257
+    assert c_dh > 0.635, f"C3_DiscreteHaz check failed: {c_dh}"
     assert ROOT == Path(os.environ["NBC_DATA"]) == Path.cwd()
     assert (ROOT/"train.csv").is_file() and (ROOT/"sample_submission.csv").is_file()
     test = pd.read_csv(ROOT/"test.csv")

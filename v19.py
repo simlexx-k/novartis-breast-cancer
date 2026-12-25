@@ -1,6 +1,7 @@
 """Matched V19 registry experiments. No hidden trial outcome is available."""
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,32 @@ from v19_replay import replay, ROOT
 from v19_time import estimate, panel
 
 DEST = Path("artifacts/v19")
+
+
+# Successful replays from 504d99a used identical scoring. Recompute that
+# cache key with current data, versions and all unaffected source files.
+PRIOR_CODE = {
+    "v16_experiment.py": "725b10cd7c79278a589669b25b31ad0521361c39860d34ee49c4874c419a8dae",
+    "v19.py": "a0f7442f3db53b0570462a517333ea2b0220da13df619bd9e79166291b57668d",
+    "v19_capture.py": "6fd2b5d872cae2e976c70ca9ad53b171d08683d3d38edf1f02720ecf6262f2f5",
+    "test_v19.py": "81e64709dc5877f3f9a7615614aa99d81e23ffa460edf38c2bbb203169e0e681",
+}
+
+
+def replay_cache(root, parent, signature):
+    current = parent/fingerprint(root,signature)
+    legacy = parent/fingerprint(root,signature,prior_code=PRIOR_CODE)
+    if legacy.is_dir() and legacy!=current:
+        current.mkdir(mode=0o700,parents=True,exist_ok=True)
+        for src in legacy.glob("*.csv"):
+            target = current/src.name
+            if not target.exists() and len(src.stem)==64:
+                # replay() checks IDs, finiteness and exact reconstruction on load.
+                tmp = target.with_suffix(".import")
+                shutil.copyfile(src,tmp)
+                tmp.replace(target)
+                print("Imported previous fold",src.stem[:12],flush=True)
+    return current
 
 
 def evaluate_terms(terms, weights, old):
@@ -89,7 +116,7 @@ def run(mode):
     else:
         weights = parse_reference()[1]["W_T2"]
         from xgboost import __version__ as xgb_version
-        cache = DEST/"cache"/fingerprint(ROOT,SOURCE_SHA+xgb_version)
+        cache = replay_cache(ROOT,DEST/"cache",SOURCE_SHA+xgb_version)
         if mode=="smoke":
             jobs = jobs[:1]
         elif mode=="quick":
