@@ -33,18 +33,62 @@ PRIOR_CODE = {
 
 
 def replay_cache(root, parent, signature):
-    current = parent/fingerprint(root,signature)
-    legacy = parent/fingerprint(root,signature,prior_code=PRIOR_CODE)
-    if legacy.is_dir() and legacy!=current:
-        current.mkdir(mode=0o700,parents=True,exist_ok=True)
-        for src in legacy.glob("*.csv"):
-            target = current/src.name
-            if not target.exists() and len(src.stem)==64:
-                # replay() checks IDs, finiteness and exact reconstruction on load.
-                tmp = target.with_suffix(".import")
-                shutil.copyfile(src,tmp)
-                tmp.replace(target)
-                print("Imported previous fold",src.stem[:12],flush=True)
+    current = parent / fingerprint(root, signature)
+
+    reviewed = [PRIOR_CODE]
+
+    manifest = DEST / "provenance/pre_compact_fix.json"
+
+    if manifest.is_file():
+        state = json.loads(manifest.read_text())
+
+        if state["signature"] == signature:
+            reconstructed = fingerprint(
+                root,
+                signature,
+                prior_code=state["code"],
+            )
+
+            if reconstructed == state["fingerprint"]:
+                reviewed.append(state["code"])
+            else:
+                print(
+                    "Skipping incompatible historical cache",
+                    flush=True,
+                )
+
+    for code in reviewed:
+        legacy = parent / fingerprint(
+            root,
+            signature,
+            prior_code=code,
+        )
+
+        if not legacy.is_dir() or legacy == current:
+            continue
+
+        current.mkdir(
+            mode=0o700,
+            parents=True,
+            exist_ok=True,
+        )
+
+        for src in sorted(legacy.glob("*.csv")):
+            target = current / src.name
+
+            if target.exists() or len(src.stem) != 64:
+                continue
+
+            tmp = target.with_suffix(".import")
+            shutil.copyfile(src, tmp)
+            tmp.replace(target)
+
+            print(
+                "Imported previous fold",
+                src.stem[:12],
+                flush=True,
+            )
+
     return current
 
 
