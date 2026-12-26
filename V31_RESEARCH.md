@@ -1,7 +1,7 @@
 # V31 candidate: lesion-aware survival transfer
 
-Status: **Parked — research hypothesis only (2026-12-26).**
-V30 continues independently. No new fitting, Kaggle submission, or production routing change is authorized by this note. V27 remains the incumbent until a later candidate passes its promotion gate.
+Status: **V31-A active for local screening; V31-B (external data) remains parked.**
+V30 smoke completed and is preserved; additional V30 fits are paused. V27 remains the incumbent. The schema audit identified metastatic-site indicators, not direct lesion measurements. V31-A now tests conservative historical medication chronology against a matched unordered control (see [V31.md](V31.md)). No production routing change or submission is permitted by the screen.
 
 ## Motivation and evidence status
 
