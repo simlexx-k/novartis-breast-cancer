@@ -1,6 +1,9 @@
 import tempfile
 import unittest
 import hashlib
+import os
+import sys
+from types import ModuleType
 from unittest.mock import patch
 from pathlib import Path
 
@@ -77,6 +80,58 @@ class V20Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 instrument(source+"# changed")
         compile(patched,"reference.py","exec")
+
+    def test_notebook_routing_namespace_collision(self):
+        """Execute generated cells in one namespace, as Kaggle does."""
+        from .build import code, notebook
+
+        def fake_book(parts):
+            return {"cells": [{"cell_type":"code", "source":p} for p in parts]}
+
+        stub = ModuleType("build_v18")
+        stub.assemble = lambda title, parts: fake_book(parts)
+        stub.book_b = lambda source, sha: fake_book(["""
+from pathlib import Path
+import pandas as pd
+root = Path(".")
+pd.DataFrame({"USUBJID":["001","002","003"],"prediction":[.123456789012345,.5,1.]}).to_csv("submission.csv",index=False)
+pd.DataFrame({"USUBJID":["003","002"],"Compact_IPCW_P":[1.,.5]}).to_csv("v20_terms.csv",index=False)
+"""])
+        stub.book_a = lambda source: fake_book(["""
+# Mimic the actual collision caused by inlining v17.py, plus helper globals.
+def route(scores, study, registry, trial):
+    raise AssertionError("Wrong V17 route")
+def checked_weights(weights):
+    raise AssertionError("Shadowed V20 helper")
+def weighted_ranks(frame, weights):
+    raise AssertionError("Shadowed V20 helper")
+ID = "legacy_id"
+COLUMNS = ()
+module = None
+def submit_a(root, module, output):
+    pd.DataFrame({"USUBJID":["001","002","003"],"prediction":[.99,1.,.5]}).to_csv(output,index=False)
+""", 'raise AssertionError("Excluded V18A final cell")'])
+        source = "if True:\n    pred_map = pd.Series(pred, index=test[ID].values)\n"
+        sha = hashlib.sha256(source.encode()).hexdigest()
+        for weights, expected in [({"registry":.46, COMPACT:.54},[.73,.77,.123456789012345]),
+                                  ({COMPACT:1.},[.5,1.,.123456789012345])]:
+            with self.subTest(weights=weights), tempfile.TemporaryDirectory() as tmp:
+                previous = Path.cwd()
+                try:
+                    os.chdir(tmp)
+                    pd.DataFrame({"USUBJID":["003","001","002"],"STUDYTYPE":[2,1,2]}).to_csv("test.csv",index=False)
+                    pd.DataFrame({"USUBJID":["002","003","001"],"prediction":0.}).to_csv("sample_submission.csv",index=False)
+                    with patch.dict(sys.modules, {"build_v18":stub}), patch("v20.build.REFERENCE_SHA",sha):
+                        cells = code(notebook(source,"",weights,{"Compact_IPCW_P":1.}))
+                    env = {}
+                    for number, cell in enumerate(cells):
+                        exec(compile(cell,f"notebook-{number}","exec"),env)
+                    saved = pd.read_csv("submission.csv",dtype={"USUBJID":str},converters={"prediction":float})
+                    self.assertEqual(saved.USUBJID.tolist(),["002","003","001"])
+                    self.assertEqual(saved.prediction.tolist(),expected)
+                    self.assertFalse(Path("v20_terms.csv").exists())
+                finally:
+                    os.chdir(previous)
 
     def test_pairs_and_search(self):
         p = pd.DataFrame(dict(PROGRESSDAY=[120,120,150],PROGRESS=[1,0,1]))

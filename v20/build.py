@@ -38,18 +38,25 @@ def notebook(source, probit, weights, original_weights):
 if Path("submission.csv").exists() or Path("v20_terms.csv").exists():
     raise FileExistsError("Start V20 in a clean working directory")
 """)
-    parts.append(Path(__file__).with_name("inference.py").read_text()+f"""
+    # V18A inlines older code (including v17.route). Keep V20's helpers
+    # in their own global namespace, not the shared notebook cell namespace.
+    runtime = Path(__file__).with_name("inference.py").read_text()
+    parts.append("from types import ModuleType as V20ModuleType\n"
+                 "v20_runtime = V20ModuleType('v20_runtime')\n"
+                 f"exec(compile({runtime!r}, 'v20_runtime.py', 'exec'), v20_runtime.__dict__)\n"
+                 "v20_id = v20_runtime.ID\n"
+                 "import pandas as pd\nimport numpy as np\n" + f"""
 v20_weights = {w!r}
 v20_original_weights = {original_weights!r}
-v20_reference = pd.read_csv("submission.csv", dtype={{ID:str}}, converters={{"prediction":float}}).set_index(ID).prediction
+v20_reference = pd.read_csv("submission.csv", dtype={{v20_id:str}}, converters={{"prediction":float}}).set_index(v20_id).prediction
 Path("submission.csv").unlink()
-v20_study = pd.read_csv(root/"test.csv",dtype={{ID:str}}).set_index(ID).STUDYTYPE
-v20_terms = pd.read_csv("v20_terms.csv",dtype={{ID:str}},converters={{k:float for k in v20_original_weights}}).set_index(ID)
+v20_study = pd.read_csv(root/"test.csv",dtype={{v20_id:str}}).set_index(v20_id).STUDYTYPE
+v20_terms = pd.read_csv("v20_terms.csv",dtype={{v20_id:str}},converters={{k:float for k in v20_original_weights}}).set_index(v20_id)
 v20_reg = v20_study.index[v20_study.eq(2)]
 if not v20_terms.index.is_unique or set(v20_terms.index)!=set(v20_reg) or set(v20_terms)!=set(v20_original_weights):
     raise ValueError("Unexpected registry term IDs or components")
 v20_terms = v20_terms.loc[v20_reg]
-check_scores(v20_terms)
+v20_runtime.check_scores(v20_terms)
 if len(v20_reg):
     total = sum(w*v20_terms[k].rank(pct=True).to_numpy() for k,w in v20_original_weights.items())
     rebuilt = pd.Series(total,index=v20_reg).rank(pct=True)
@@ -64,22 +71,22 @@ import tempfile
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)/"registry.csv"
     submit_a(root,module,path)
-    v20_a = pd.read_csv(path,dtype={ID:str},converters={"prediction":float}).set_index(ID).prediction
+    v20_a = pd.read_csv(path,dtype={v20_id:str},converters={"prediction":float}).set_index(v20_id).prediction
 if not v20_a.index.is_unique or set(v20_a.index)!=set(v20_study.index):
     raise ValueError("Invalid V18A patient IDs")
 v20_terms["registry"] = v20_a.loc[v20_reg]
 """)
     parts.append("""
 import tempfile
-v20_result = route(v20_reference,v20_terms,v20_study,v20_weights)
-v20_sample = pd.read_csv(root/"sample_submission.csv",dtype={ID:str})
-if list(v20_sample)!=[ID,"prediction"] or not v20_sample[ID].is_unique or set(v20_sample[ID])!=set(v20_result.index):
+v20_result = v20_runtime.route(v20_reference,v20_terms,v20_study,v20_weights)
+v20_sample = pd.read_csv(root/"sample_submission.csv",dtype={v20_id:str})
+if list(v20_sample)!=[v20_id,"prediction"] or not v20_sample[v20_id].is_unique or set(v20_sample[v20_id])!=set(v20_result.index):
     raise ValueError("Unexpected submission template")
-v20_result = v20_result.loc[v20_sample[ID]]
+v20_result = v20_result.loc[v20_sample[v20_id]]
 with tempfile.TemporaryDirectory(dir=".") as tmp:
     path = Path(tmp)/"blend.csv"
-    v20_result.to_csv(path,index_label=ID,header=["prediction"])
-    saved = pd.read_csv(path,dtype={ID:str},converters={"prediction":float}).set_index(ID).prediction
+    v20_result.to_csv(path,index_label=v20_id,header=["prediction"])
+    saved = pd.read_csv(path,dtype={v20_id:str},converters={"prediction":float}).set_index(v20_id).prediction
     trial = v20_study.index[v20_study.eq(1)]
     if not saved.equals(v20_result.rename("prediction")) or not saved.loc[trial].equals(v20_reference.loc[trial]):
         raise ValueError("Output or trial preservation check failed")
