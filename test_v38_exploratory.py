@@ -66,8 +66,23 @@ class V38ExploratoryTests(unittest.TestCase):
                 @staticmethod
                 def build_features_v3(base,tabs):
                     return RawStub.build_features_v3(base,tabs).rename_axis(None)
-            prepared=production.prepare_inputs(Unnamed,engine,ops,root,study)
-            pd.testing.assert_series_equal(production.head_from_views(Unnamed,ops,*prepared),head)
+            class SourceUnnamed(RawStub):
+                @staticmethod
+                def build_features_v3(base,tabs):
+                    name=None if base.STUDYTYPE.eq(2).all() else ID
+                    return RawStub.build_features_v3(base,tabs).rename_axis(name)
+            class CombinedUnnamed(RawStub):
+                @staticmethod
+                def build_features_v3(base,tabs):
+                    name=ID if base.STUDYTYPE.eq(2).all() else None
+                    return RawStub.build_features_v3(base,tabs).rename_axis(name)
+            # Some pandas releases keep the combined frame's unnamed index
+            # after .loc[y.index], others adopt y.index.name. Exercise both
+            # directions plus both unnamed; never ignore actual ID changes.
+            for module in (Unnamed,SourceUnnamed,CombinedUnnamed):
+                with self.subTest(module=module.__name__):
+                    prepared=production.prepare_inputs(module,engine,ops,root,study)
+                    pd.testing.assert_series_equal(production.head_from_views(module,ops,*prepared),head)
             class Reordered(RawStub):
                 @staticmethod
                 def build_features_v3(base,tabs):
