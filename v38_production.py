@@ -73,11 +73,15 @@ def prepare_inputs(module,engine,ops,root,study):
         if (not train_only.index.equals(y.index) or not train_only.columns.is_unique
                 or {ID,"STUDYTYPE",*engine.TARGETS}.intersection(train_only.columns)):
             raise ValueError("Invalid source-only clinical-v3 frame")
-        # Pinned build_features_v3 may return an unnamed index even when
-        # every ID and its order exactly match. Only normalize the axis
-        # label after the strict ID check above; no reindex or value changes.
-        train_only=train_only.rename_axis(ID)
+        # Pandas versions differ in whether .loc with a named index
+        # propagates that name to the selected rows. Check IDs and order
+        # on both frames BEFORE normalizing both axis labels. No reindex
+        # or data-value changes are made.
         tr_view=views["full"].loc[y.index]
+        if not tr_view.index.equals(y.index):
+            raise ValueError("Combined source clinical-v3 IDs or order changed")
+        train_only=train_only.rename_axis(ID)
+        tr_view=tr_view.rename_axis(ID)
         cols=list(module.select_usable_c3(tr_view))
         if cols!=list(module.select_usable_c3(train_only)) or not set(cols).issubset(train_only.columns):
             raise ValueError("Query changed source clinical-v3 feature selection")
