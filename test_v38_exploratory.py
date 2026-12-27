@@ -60,6 +60,20 @@ class V38ExploratoryTests(unittest.TestCase):
             head=production.load_head(RawStub,engine,ops,root,study)
             self.assertTrue(head.index.equals(study.index[study.eq(1)]))
             self.assertTrue(head.between(0,1).all())
+            # Real Kaggle source returned an unnamed feature index. Metadata
+            # normalization must preserve exact IDs, ordering and values.
+            class Unnamed(RawStub):
+                @staticmethod
+                def build_features_v3(base,tabs):
+                    return RawStub.build_features_v3(base,tabs).rename_axis(None)
+            prepared=production.prepare_inputs(Unnamed,engine,ops,root,study)
+            pd.testing.assert_series_equal(production.head_from_views(Unnamed,ops,*prepared),head)
+            class Reordered(RawStub):
+                @staticmethod
+                def build_features_v3(base,tabs):
+                    return RawStub.build_features_v3(base,tabs).iloc[::-1].rename_axis(None)
+            with self.assertRaises(ValueError):
+                production.prepare_inputs(Reordered,engine,ops,root,study)
             # Registry query patients are excluded from any feature construction.
             changed=te.copy();changed.loc[changed.STUDYTYPE.eq(2),"AGEGROUP"]=1e6
             changed.to_csv(root/"test.csv",index=False)
@@ -100,8 +114,9 @@ class V38ExploratoryTests(unittest.TestCase):
             # Match the production clinical module's top-level interface.
             clinical="import numpy as np\nimport pandas as pd\nfrom scipy.stats import norm\nfrom types import SimpleNamespace\ntorch=SimpleNamespace(set_num_threads=lambda n:None)\nimport features as engine\nfrom v35 import panel\n"
             clinical+=inspect.getsource(ClinicalStub)+"\n"+inspect.getsource(RawStub)+"\n"
-            for name in ("select_usable_c3","prep_fit","prep_apply","probit_rank","build_features_v3"):
+            for name in ("select_usable_c3","prep_fit","prep_apply","probit_rank"):
                 clinical+=f"{name}=RawStub.{name}\n"
+            clinical+="def build_features_v3(base,tabs): return RawStub.build_features_v3(base,tabs).rename_axis(None)\n"
             expected_head=production.load_head(RawStub,engine,x.load_ops(),root,study)
             with patch.dict("sys.modules",{"build_v18":stub}),patch("v27.build.capture_source",lambda s:s):
                 cells=code(x.notebook("stub",clinical,Path(engine.__file__).read_text()))
