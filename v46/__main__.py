@@ -35,6 +35,26 @@ DEPS=('features.py','peak_reference.py','probit.py','v14.py','v16.py','v17.py','
       'v20/search.py','v20/inference.py','v20/report.py','v20/build.py','v24/instrument.py','v24/runtime.py','v45/__main__.py')
 
 
+def dependency_versions():
+    """Fingerprint required libraries and optional historical XGBoost metadata."""
+    versions={'python':platform.python_version()}
+    for name in ('numpy','pandas','scipy','scikit-learn','catboost','torch'):
+        try:
+            versions[name]=importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError as exc:
+            raise RuntimeError(f"V46 required package metadata missing: {name}") from exc
+    try:
+        versions['xgboost']=importlib.metadata.version('xgboost')
+    except importlib.metadata.PackageNotFoundError:
+        # V19 included XGBoost in its historical fingerprint, but V46 does
+        # not require it for the fingerprint. Record absence explicitly so
+        # a later installation changes the cache signature. Actual worker
+        # import errors still fail normally; no model/fitting fallback.
+        versions['xgboost']=None
+        print('V46 optional XGBoost metadata not available; recording null in cache signature.',flush=True)
+    return versions
+
+
 def expected(mode):
     if mode=='smoke': return {(s,ns[0],1) for s,ns in SEEDS.items()}
     if mode=='quick': return {(s,ns[0],k) for s,ns in SEEDS.items() for k in range(1,6)}
@@ -201,7 +221,7 @@ def run(args):
     outer=list(jobs(p,args.mode)); holdouts=list(domains(p,flags))
     deps={f:search.digest(REPO/f) for f in DEPS}
     deps.update({str(q.relative_to(REPO)):search.digest(q) for q in sorted((REPO/'v46').glob('*.py')) if not q.name.startswith('test_')})
-    versions={'python':platform.python_version(),**{k:importlib.metadata.version(k) for k in ('numpy','pandas','scipy','scikit-learn','catboost','torch','xgboost')}}
+    versions=dependency_versions()
     core=dict(protocol=PROTOCOL,source=search.REFERENCE_SHA,train_files=files,prior=prior_hashes,scripts=scripts,dependencies=deps,versions=versions,
               seeds=SEEDS,weight=prior.WEIGHT,v20_weights=prior.V20_WEIGHTS,threads={k:os.environ.get(k,'unset') for k in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','CUDA_VISIBLE_DEVICES')})
     signature=replay.key_of(core)
