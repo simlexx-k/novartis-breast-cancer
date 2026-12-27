@@ -191,6 +191,24 @@ def build(args):
     if peak_reference.fingerprint(source)!=peak_reference.SOURCE_SHA:
         raise ValueError("Unreviewed source")
     peak_reference.SOURCE=args.source
+    if args.preflight:
+        # Test the real local source/query schema and exact feature parity
+        # before burning another Kaggle run. No survival-model fitting.
+        import features as engine
+        from v38_production import prepare_inputs
+        module=peak_reference.load_probit()
+        module.torch.set_num_threads(1)
+        study=engine.read_table(args.root/"test.csv").set_index(audit.ID).STUDYTYPE
+        ops=load_ops()
+        prepared=prepare_inputs(module,engine,ops,args.root,study)
+        if prepared is None:
+            print("V38 preflight: no local trial query; trial-only checks skipped.",flush=True)
+        else:
+            views,y,query=prepared
+            with threadpool_limits(limits=1):
+                a,targets,cols=ops.prepare(module,views,y.index,query)
+            print(f"V38 preflight PASS: {len(y)} source, {len(query)} trial query, "
+                  f"{len(cols)} selected features; no kernel fits.",flush=True)
     book=notebook(source,peak_reference.probit_source(),(REPO/"features.py").read_text())
     meta=metadata(args.owner,args.gpu)
     dest.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -218,6 +236,7 @@ def main():
     a.add_argument("--acknowledge-exploratory",action="store_true")
     a.add_argument("--owner",default="simonkosgei")
     a.add_argument("--gpu",action="store_true")
+    a.add_argument("--preflight",action="store_true",help="Check local production features before packaging; no survival fits")
     args=a.parse_args()
     if not args.acknowledge_exploratory:
         a.error("Explicit --acknowledge-exploratory required")
