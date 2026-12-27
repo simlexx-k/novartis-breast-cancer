@@ -77,10 +77,11 @@ are in the dedicated upload directory.
 
 The first notebook run finished the reference but stopped at the exact
 source-feature parity check: the feature builder returned an unnamed index,
-while the combined frame named it `USUBJID`. The wrapper now normalizes just
-the index name after strictly verifying the patient IDs and order. Actual
+while the combined frame named it `USUBJID`. Some pandas versions retain
+an unnamed index on the combined selection instead. The wrapper now normalizes
+both index names after strictly verifying each frame's patient IDs and order. Actual
 feature equality, source-only column selection and all routing checks stay
-strict. The regression tests include the unnamed-index case.
+strict. The regression tests include both directions of the unnamed-index case.
 
 Use --preflight to verify the real local feature extraction and preprocessing
 before pushing again; this fits no survival models. Push a new version of the
