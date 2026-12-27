@@ -79,6 +79,17 @@ class V44Tests(unittest.TestCase):
         self.assertEqual(d["outer_real_axis_cases"],60)
         self.assertEqual(len(r["support.csv"]),26*4)
         self.assertEqual(len(r["pair_folds.csv"]),26*4*len(v.HEADS)*7)
+        # Explicit min/max must match each fixed mixture summary, retaining
+        # the public "axis" column on pandas 2.x and 3.x.
+        ranges=r["composition_ranges.csv"]
+        self.assertEqual(len(ranges),2*len(v.AXES)*(len(v.HEADS)-1))
+        summary=r["composition_summary.csv"].query("scope == 'outer'")
+        for row in ranges.itertuples(index=False):
+            matched=summary[(summary.split==row.split)&(summary.axis==row.axis)&(summary.model==row.model)]
+            self.assertEqual(len(matched),len(v.MIXES))
+            for col in ("pooled_gain_over_v27","normalized_gain_over_v27"):
+                self.assertAlmostEqual(getattr(row,col+"_min"),matched[col].min())
+                self.assertAlmostEqual(getattr(row,col+"_max"),matched[col].max())
         self.assertFalse(d["submission_ready"]);self.assertFalse(d["promote"])
         self.assertTrue(d["within_group_order_invariant"])
         json.dumps(d,allow_nan=False)
