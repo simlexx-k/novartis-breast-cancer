@@ -36,6 +36,22 @@ class FakeRunner:
 
 
 class V46Tests(unittest.TestCase):
+    def test_optional_xgboost_metadata_does_not_block_replay(self):
+        def version(name):
+            if name=='xgboost':
+                raise v.importlib.metadata.PackageNotFoundError(name)
+            return '1.0'
+        with patch.object(v.importlib.metadata,'version',side_effect=version):
+            absent=v.dependency_versions()
+        with patch.object(v.importlib.metadata,'version',return_value='1.0'):
+            present=v.dependency_versions()
+        self.assertIsNone(absent['xgboost'])
+        self.assertEqual(present['xgboost'],'1.0')
+        self.assertNotEqual(replay.key_of(absent),replay.key_of(present))
+        with patch.object(v.importlib.metadata,'version',side_effect=v.importlib.metadata.PackageNotFoundError('numpy')):
+            with self.assertRaisesRegex(RuntimeError,'required package metadata missing: numpy'):
+                v.dependency_versions()
+
     def test_new_grid_and_domain_exclusion(self):
         p,flags=fixture()
         j=list(v.jobs(p,'full')); d=list(v.domains(p,flags))
