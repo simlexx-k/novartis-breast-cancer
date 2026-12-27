@@ -32,12 +32,13 @@ def head_from_views(module,ops,views,y,query):
     return head
 
 
-def load_head(module,engine,ops,root,study):
+def prepare_inputs(module,engine,ops,root,study):
+    """Audit exact production feature construction without fitting either kernel."""
     if not study.index.is_unique or study.index.hasnans or not study.isin([1,2]).all():
         raise ValueError("Invalid trial/registry routing")
     query=study.index[study.eq(1)]
     if not len(query):
-        return pd.Series(dtype=float,index=query)
+        return None
     root=Path(root)
     tr=engine.read_table(root/"train.csv")
     te=engine.read_table(root/"test.csv")
@@ -72,10 +73,22 @@ def load_head(module,engine,ops,root,study):
         if (not train_only.index.equals(y.index) or not train_only.columns.is_unique
                 or {ID,"STUDYTYPE",*engine.TARGETS}.intersection(train_only.columns)):
             raise ValueError("Invalid source-only clinical-v3 frame")
+        # Pinned build_features_v3 may return an unnamed index even when
+        # every ID and its order exactly match. Only normalize the axis
+        # label after the strict ID check above; no reindex or value changes.
+        train_only=train_only.rename_axis(ID)
         tr_view=views["full"].loc[y.index]
         cols=list(module.select_usable_c3(tr_view))
         if cols!=list(module.select_usable_c3(train_only)) or not set(cols).issubset(train_only.columns):
             raise ValueError("Query changed source clinical-v3 feature selection")
         pd.testing.assert_frame_equal(tr_view[cols],train_only[cols].astype(float),
                                       check_exact=True,check_dtype=False)
-        return head_from_views(module,ops,views,y,query)
+        return views,y,query
+
+
+def load_head(module,engine,ops,root,study):
+    prepared=prepare_inputs(module,engine,ops,root,study)
+    if prepared is None:
+        return pd.Series(dtype=float,index=study.index[study.eq(1)])
+    with threadpool_limits(limits=1):
+        return head_from_views(module,ops,*prepared)
