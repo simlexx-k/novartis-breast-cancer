@@ -139,8 +139,11 @@ def summarize(pairs,aggs,mixes,support,jobs,domains):
     # Unsupported strata remain in fold detail but do not enter means.
     keys=["scope","split","axis","model","stratum"]
     z=pairs[pairs.supported]
-    ps=z.groupby(keys)[["share","pooled","normalized","gain","changed_fraction"]].mean().join(
-        z.groupby(keys).pairs.agg(["size","sum"]).rename(columns={"size":"supported_folds","sum":"pairs"})).reset_index()
+    # Explicit reductions avoid pandas versions where list-like aggregation
+    # looks up GroupBy.axis and collides with the grouping column "axis".
+    zp=z.groupby(keys)
+    ps=zp[["share","pooled","normalized","gain","changed_fraction"]].mean().join(
+        zp.size().rename("supported_folds")).join(zp.pairs.sum().rename("pairs")).reset_index()
     keys=["scope","split","axis","model"]
     vals=["pooled","normalized_pooled","macro","normalized_macro","within_weighted","cross","normalized_cross",
         "normalization_gain","macro_minus_pooled","pooled_gain_over_v27","normalized_gain_over_v27","macro_gain_over_v27"]
@@ -151,9 +154,14 @@ def summarize(pairs,aggs,mixes,support,jobs,domains):
     ms=mixes.groupby(keys)[vals].mean().join(mixes.groupby(keys).size().rename("supported_folds")).reset_index()
     # Range across prespecified mixture scenarios, based on matched folds.
     cm=ms[(ms.scope=="outer")&ms.axis.isin(AXES)&ms.model.ne("v27_primary")]
-    ranges=cm.groupby(["split","axis","model"])[["pooled_gain_over_v27","normalized_gain_over_v27"]].agg(["min","max"])
-    ranges.columns=["_".join(c) for c in ranges.columns]
-    ranges=ranges.reset_index()
+    # Rename the grouping key internally and use separate reductions as
+    # pandas 3.x can resolve "axis" to a selected column in .agg([...]).
+    cols=["pooled_gain_over_v27","normalized_gain_over_v27"]
+    cg=cm.rename(columns={"axis":"proxy_axis"}).groupby(["split","proxy_axis","model"])[cols]
+    ranges=cg.min().add_suffix("_min").join(cg.max().add_suffix("_max"))
+    ranges=ranges.reset_index().rename(columns={"proxy_axis":"axis"})
+    ranges=ranges[["split","axis","model","pooled_gain_over_v27_min","pooled_gain_over_v27_max",
+                   "normalized_gain_over_v27_min","normalized_gain_over_v27_max"]]
     ranges["pooled_sign_change"]=ranges.pooled_gain_over_v27_min*ranges.pooled_gain_over_v27_max<0
     ranges["normalized_sign_change"]=ranges.normalized_gain_over_v27_min*ranges.normalized_gain_over_v27_max<0
     # Descriptive changes in signs of candidate-minus-V27 gain, not a search
