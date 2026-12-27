@@ -42,7 +42,7 @@ cd ~/projects/novartis
 git switch research/v38-kernel-reinforcement
 git pull --ff-only
 .venv/bin/python -m unittest test_v38_exploratory v38.test_v38 -v
-.venv/bin/python -m v38_exploratory --acknowledge-exploratory
+.venv/bin/python -m v38_exploratory --acknowledge-exploratory --preflight
 kaggle kernels push -p artifacts/kaggle/v38-exploratory
 ```
 
@@ -72,3 +72,16 @@ The hidden scoring environment reruns the notebook. No automated repeated
 submission or leaderboard-based model tuning. The builder writes a separate
 receipt under artifacts/v38/exploratory/; only notebook and Kaggle metadata
 are in the dedicated upload directory.
+
+## Version-1 Kaggle index metadata fix
+
+The first notebook run finished the reference but stopped at the exact
+source-feature parity check: the feature builder returned an unnamed index,
+while the combined frame named it `USUBJID`. The wrapper now normalizes just
+the index name after strictly verifying the patient IDs and order. Actual
+feature equality, source-only column selection and all routing checks stay
+strict. The regression tests include the unnamed-index case.
+
+Use --preflight to verify the real local feature extraction and preprocessing
+before pushing again; this fits no survival models. Push a new version of the
+same notebook and submit only the successful version number returned by Kaggle.
