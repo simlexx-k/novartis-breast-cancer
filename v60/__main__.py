@@ -166,7 +166,7 @@ def main():
     ap.add_argument('--draws',type=int,default=2000)
     a=ap.parse_args()
     if a.draws<2000 and a.mode=='full':ap.error('Full requires >=2000 draws')
-    if a.dest is None:a.dest=Path('artifacts/v59')/a.mode
+    if a.dest is None:a.dest=Path('artifacts/v60')/a.mode
     os.umask(0o077)
     with threadpool_limits(limits=1):run(a)
 if __name__=='__main__':main()
