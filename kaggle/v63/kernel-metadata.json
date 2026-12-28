@@ -1,0 +1,16 @@
+{
+ "id": "simonkosgei/novartis-v63",
+ "title": "Novartis V63",
+ "code_file": "novartis_v63.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": "true",
+ "enable_gpu": "false",
+ "enable_internet": "false",
+ "competition_sources": [
+  "novartis-breastcancer"
+ ],
+ "dataset_sources": [],
+ "kernel_sources": [],
+ "model_sources": []
+}
