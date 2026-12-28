@@ -259,7 +259,7 @@ def gate(mode,folds,domain,paired,report):
                 fold_consistency=bool(full and all(w>=8 for w in wins.values())),
                 benchmark_intervals=intervals([baseline]),
                 benchmark_transport=bool(full and domain_gain.mean()>=0 and domain_gain.min()>=-DOMAIN_TOL))
-    rep=all(checks[k] for k in ('full_grid','encoding_support','supervised_increment','hierarchy_increment','representation_intervals','representation_transport'))
+    rep=all(checks[k] for k in ('full_grid','encoding_support','supervised_increment','pairwise_increment','representation_intervals','representation_transport'))
     bench=all(checks[k] for k in ('full_grid','benchmark_gain','seed_consistency','fold_consistency','benchmark_intervals','benchmark_transport'))
     return dict(protocol=PROTOCOL,mode=mode,primary=PRIMARY,folds=len(folds),domain_holdouts=len(domain),checks=checks,
                 research_signal=rep,benchmark_pass=bench,next_stage=bool(rep and bench),promote=False,submission_ready=False,
