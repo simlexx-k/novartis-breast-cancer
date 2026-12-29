@@ -12,7 +12,8 @@ The hybrid achieved a **mean C-index of 0.6456** on the original registry splits
 with the V70 quick replay. V71 keeps the trial route and limits changes to
 registry ranks. It improved registry concordance in 15/15 folds, averaging
 0.65860 against 0.64390 for V70 quick and 0.66387 for V20. V70 scored
-0.74 publicly. V71 has no competition score.
+0.74 publicly. V71 scored **0.73** on Kaggle. The [V72 audit](V72.md)
+examines how model configuration, sampling and selection affect that comparison.
 
 ## Run locally
 
