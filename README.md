@@ -6,6 +6,14 @@ This [Kaggle notebook](novartis.ipynb) ranks patients by risk of earlier breast 
 
 The hybrid achieved a **mean C-index of 0.6456** on the original registry splits and **0.6417** on reshuffled splits. The clinical trial cohort contributes half of Kaggle's score and has no labeled examples in training. The model has no clinical validation.
 
+## V73 trial experiment
+
+[V73](V73.md) keeps the V70 registry rankings and adds a time-varying
+neural survival model to the trial route. On 574 held-out registry patients
+scored as trial patients, the blend reached 0.64494 against 0.64069 for
+V70. The paired interval includes zero. V70 remains the public baseline
+at 0.74. The [V73 notebook](kaggle/v73/novartis_v73.ipynb) is unsubmitted.
+
 ## V71 registry experiment
 
 [V71 results and reproduction](V71.md) compare the [offline notebook](kaggle/v71/novartis_v71.ipynb)
