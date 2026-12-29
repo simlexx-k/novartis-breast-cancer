@@ -32,28 +32,33 @@ def embedded():
     return prep + local.replace("from v74.model import FEATURES", "")
 
 
-def modify(original):
+def insert_trial(original, version, helpers, trial):
     if (hashlib.sha256(original.encode()).hexdigest() != PIN
             or original.count(MARKER) != 1 or original.count(OLD) != 1):
         raise ValueError("Unreviewed V70 scorer")
-    code = original.replace(MARKER, "# V78 trial model\n" + embedded() + "\n" + MARKER)
-    code = code.replace(OLD, TRIAL)
-    compile(code, "V78 scorer", "exec")
+    code = original.replace(MARKER, f"# V{version} trial model\n" + helpers + "\n" + MARKER)
+    code = code.replace(OLD, trial)
+    compile(code, f"V{version} scorer", "exec")
     return code
 
 
-def build():
-    code = modify(read_anchor())
+def modify(original):
+    return insert_trial(original, 78, embedded(), TRIAL)
+
+
+def write_trial(code, version, out, title, credit):
+    tag = f"V{version}"
+    slug = tag.lower()
     book = nbformat.read(TEMPLATE / "novartis_v71.ipynb", as_version=4)
-    book.cells[0].source = TITLE
+    book.cells[0].source = title
     book.cells[1].source = ("# Adapted from Roman M's Day 99 V19 via Simon Kosgei's V70.\n"
-                            "# V78 changes only the trial output. See credits below.\n"
+                            f"# {tag} changes only the trial output. See credits below.\n"
                             "scored_script = r'''" + code + "'''")
-    book.cells[2].source = book.cells[2].source.replace("V71", "V78").replace("verify_v71", "verify_v78")
+    book.cells[2].source = book.cells[2].source.replace("V71", tag).replace("verify_v71", "verify_"+slug)
     book.cells[3].source = book.cells[3].source.replace(
-        "V71 adds a registry rank correction", "V78 adds a trial pair transfer model")
+        "V71 adds a registry rank correction", credit)
     for idx, cell in enumerate(book.cells):
-        cell.id = f"v78-{idx}"
+        cell.id = f"{slug}-{idx}"
         if cell.cell_type == "code":
             compile(cell.source, cell.id, "exec")
             cell.outputs = []
@@ -61,14 +66,18 @@ def build():
     if extract(book.cells[1].source) != code:
         raise ValueError("Embedded code mismatch")
     nbformat.validate(book)
-    OUT.mkdir(parents=True, exist_ok=True)
-    filename = "novartis_v78.ipynb"
-    nbformat.write(book, OUT / filename)
-    metadata = dict(id="simonkosgei/novartis-v78", title="Novartis V78", code_file=filename,
+    out.mkdir(parents=True, exist_ok=True)
+    filename = f"novartis_{slug}.ipynb"
+    nbformat.write(book, out / filename)
+    metadata = dict(id=f"simonkosgei/novartis-{slug}", title=f"Novartis {tag}", code_file=filename,
                     language="python", kernel_type="notebook", is_private=True,
                     enable_gpu=False, enable_internet=False, **INPUTS)
-    (OUT / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    print(OUT / filename, hashlib.sha256(code.encode()).hexdigest())
+    (out / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
+    print(out / filename, hashlib.sha256(code.encode()).hexdigest())
+
+
+def build():
+    write_trial(modify(read_anchor()), 78, OUT, TITLE, "V78 adds a trial pair transfer model")
 
 
 if __name__ == "__main__":

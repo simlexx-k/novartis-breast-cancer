@@ -16,27 +16,27 @@ from v73.reference import trial_votes
 DEST = Path("artifacts/v74")
 
 
-def splits(base):
-    for seed in (8101, 9203):
+def splits(base, seeds=(8101, 9203)):
+    for seed in seeds:
         cv = StratifiedKFold(5, shuffle=True, random_state=seed)
         for k, (train, held) in enumerate(cv.split(base, base.PROGRESS), 1):
             yield seed, k, train, held
 
 
-def reconstruct(base, tabs, seed, k, train, held):
+def reconstruct(base, tabs, seed, k, train, held, *, archive=SCREEN, split="registry_a"):
     fit, history = _subset(base, tabs, train)
     val, visits = _subset(base, tabs, held)
     ids = pd.Index(val[S.ID])
-    stem = f"registry_a_{seed}_{k}.csv"
-    path = SCREEN / "parts" / ("quick_" + stem)
+    stem = f"{split}_{seed}_{k}.csv"
+    path = archive / "parts" / ("quick_" + stem)
     if not path.exists():
         # The historical screen predates explicit mode prefixes.
         path = path.with_name(stem)
-        if json.loads((SCREEN / "run.json").read_text())["quick"] is not True:
+        if json.loads((archive / "run.json").read_text())["quick"] is not True:
             raise ValueError("Unverified V70 archive mode")
     block = pd.read_csv(path, dtype={S.ID: str}).set_index(S.ID)
     if (not ids.is_unique or not ids.equals(block.index) or not block.seed.eq(seed).all()
-            or not block.fold.eq(k).all() or not block.split.eq("registry_a").all()
+            or not block.fold.eq(k).all() or not block.split.eq(split).all()
             or not np.array_equal(block[["t", "e"]], val[S.TARGETS])):
         raise ValueError("Mismatched archived fold")
     votes = {col[5:]: S.rank01(block[col].to_numpy()) for col in block if col.startswith("vote_")}
