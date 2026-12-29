@@ -37,8 +37,9 @@ _STATE: dict = {}
 def _data(root):
     from v70 import source as S
 
-    if "base" not in _STATE:
+    if _STATE.get("root") != root:
         _STATE["base"], _STATE["tabs"] = S.load_split(root, "train")
+        _STATE["root"] = root
     return _STATE["base"], _STATE["tabs"]
 
 
@@ -67,10 +68,11 @@ def evaluate_fold(job):
     model = S.fit_model(train, train_tabs, quick=quick)
     fit_seconds = time.time() - begin
     begin = time.time()
-    model.prepare(val, val_tabs)
+    query = val.drop(columns=S.TARGETS)
+    model.prepare(query, val_tabs)
     rows = np.arange(len(val))
-    votes = model.rankings(val, val_tabs, rows, "registry")
-    stages, z, _, _ = S.public_stages(votes, "registry", train.drop(columns=S.TARGETS), val, val_tabs)
+    votes = model.rankings(query, val_tabs, rows, "registry")
+    stages, z, _, _ = S.public_stages(votes, "registry", train.drop(columns=S.TARGETS), query, val_tabs)
     final = S.day99_final(stages, z, "registry")
     score_seconds = time.time() - begin
 
@@ -106,14 +108,17 @@ def jobs(root, splits, quick, threads, seeds=None, folds=None):
                 yield root, split, seed, fold, quick, threads
 
 
-def _stem(split, seed, fold):
-    return f"{split}_{seed}_{fold}"
+def _stem(split, seed, fold, quick):
+    # Legacy parts have no trustworthy mode marker. Keep them for explicit
+    # historical replays, but never silently use them to satisfy a new fit.
+    mode = "quick" if quick else "full"
+    return f"{mode}_{split}_{seed}_{fold}"
 
 
-def _write_part(dest, split, seed, fold, row, frame):
+def _write_part(dest, split, seed, fold, quick, row, frame):
     parts = dest / "parts"
     parts.mkdir(parents=True, exist_ok=True)
-    stem = _stem(split, seed, fold)
+    stem = _stem(split, seed, fold, quick)
     frame_path = parts / f"{stem}.csv"
     row_path = parts / f"{stem}.json"
     frame.to_csv(frame_path.with_suffix(".csv.tmp"), index=False)
@@ -122,26 +127,29 @@ def _write_part(dest, split, seed, fold, row, frame):
     row_path.with_suffix(".json.tmp").replace(row_path)
 
 
-def _read_part(dest, split, seed, fold):
+def _read_part(dest, split, seed, fold, quick):
     parts = dest / "parts"
-    stem = _stem(split, seed, fold)
+    stem = _stem(split, seed, fold, quick)
     row = json.loads((parts / f"{stem}.json").read_text())
     frame = pd.read_csv(parts / f"{stem}.csv")
     return row, frame
 
 
-def _done(dest, split, seed, fold):
+def _done(dest, split, seed, fold, quick):
     parts = dest / "parts"
-    stem = _stem(split, seed, fold)
+    stem = _stem(split, seed, fold, quick)
     return (parts / f"{stem}.json").exists() and (parts / f"{stem}.csv").exists()
 
 
-def reference_folds():
+def reference_folds(folds):
     path = REFERENCE / "folds.csv"
     if not path.exists():
         return None
     table = pd.read_csv(path)
-    table = table[table["seed"].notna()].copy()
+    keys = ["split", "seed", "fold"]
+    table = folds[keys].merge(table[table["seed"].notna()], on=keys, validate="1:1")
+    if len(table) != len(folds):
+        return None
     cols = [c for c in REF_COLUMNS if c in table]
     table = table.groupby("split", sort=False)[cols].mean()
     return table
@@ -151,10 +159,10 @@ def report(folds, oof):
     summary = folds.groupby("split", sort=False)[[f"stage_{s}" for s in STAGES]].mean()
     print(summary.round(5).to_string())
     print("overall", folds[[f"stage_{s}" for s in STAGES]].mean().round(5).to_dict())
-    ref = reference_folds()
+    ref = reference_folds(folds)
     if ref is not None:
         print()
-        print("Reference means (same 20 folds):")
+        print(f"Reference means for {len(folds)} matched fold(s)")
         print(ref.round(5).to_string())
     return summary
 
@@ -181,7 +189,7 @@ def main(argv=None):
     if args.rerun:
         todo = everything
     else:
-        todo = [j for j in everything if not _done(dest, j[1], j[2], j[3])]
+        todo = [j for j in everything if not _done(dest, *j[1:5])]
     print(f"{len(everything)} fold jobs, {len(everything) - len(todo)} already saved, "
           f"{len(todo)} to run", flush=True)
     rows, frames = [], []
@@ -198,17 +206,16 @@ def main(argv=None):
             results = pool.map(evaluate_fold, todo)
         try:
             for position, (row, frame) in enumerate(results, 1):
-                _write_part(dest, row["split"], row["seed"], row["fold"], row, frame)
+                _write_part(dest, row["split"], row["seed"], row["fold"], not args.full, row, frame)
                 print(f"[{position}/{len(todo)}] {time.time() - start:.0f}s elapsed", flush=True)
         finally:
             if pool is not None:
                 pool.shutdown()
 
-    for _root, split, seed, fold, _quick, _threads in everything:
-        if _done(dest, split, seed, fold):
-            row, frame = _read_part(dest, split, seed, fold)
-            rows.append(row)
-            frames.append(frame)
+    for _root, split, seed, fold, quick, _threads in everything:
+        row, frame = _read_part(dest, split, seed, fold, quick)
+        rows.append(row)
+        frames.append(frame)
 
     folds = pd.DataFrame(rows)
     oof = pd.concat(frames, ignore_index=True)

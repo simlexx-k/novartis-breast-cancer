@@ -1,0 +1,21 @@
+{
+  "id": "simonkosgei/novartis-v71",
+  "title": "Novartis V71",
+  "code_file": "novartis_v71.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": false,
+  "competition_sources": [
+    "novartis-breastcancer"
+  ],
+  "dataset_sources": [
+    "leoprovorov/survivalpfn-v01-offline",
+    "prvsiyan/tabpfn-offline-wheels"
+  ],
+  "model_sources": [
+    "prior-labsai/tabpfn-v2-models/Other/default/1"
+  ],
+  "kernel_sources": []
+}

@@ -6,6 +6,14 @@ This [Kaggle notebook](novartis.ipynb) ranks patients by risk of earlier breast 
 
 The hybrid achieved a **mean C-index of 0.6456** on the original registry splits and **0.6417** on reshuffled splits. The clinical trial cohort contributes half of Kaggle's score and has no labeled examples in training. The model has no clinical validation.
 
+## V71 registry experiment
+
+[V71 results and reproduction](V71.md) compare the [offline notebook](kaggle/v71/novartis_v71.ipynb)
+with the V70 quick replay. V71 keeps the trial route and limits changes to
+registry ranks. It improved registry concordance in 15/15 folds, averaging
+0.65860 against 0.64390 for V70 quick and 0.66387 for V20. V70 scored
+0.74 publicly. V71 has no competition score.
+
 ## Run locally
 
 The pipeline was tested on Ubuntu under WSL with Python 3.14 and GNU Make. Install the [Kaggle CLI](https://github.com/Kaggle/kaggle-cli), authenticate and accept the [competition rules](https://www.kaggle.com/competitions/novartis-breastcancer/rules) before downloading data.
