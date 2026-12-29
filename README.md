@@ -6,12 +6,20 @@ This [Kaggle notebook](novartis.ipynb) ranks patients by risk of earlier breast 
 
 The hybrid achieved a **mean C-index of 0.6456** on the original registry splits and **0.6417** on reshuffled splits. The clinical trial cohort contributes half of Kaggle's score and has no labeled examples in training. The model has no clinical validation.
 
+## V78 trial ranking by patient matching
+
+[V78](V78.md) estimates progression order using comparable pairs of
+matched registry patients. It won 7/10 quick folds but scored 0.63981
+against 0.64069 for full V70 on the holdout. The audit found no displayed
+Kaggle improvement in seven matched historical changes with local gains.
+V78 remains a local experiment. V70 leads at **0.74**.
+
 ## V77 nested trial ensemble
 
 [V77](V77.md) combines V70 trial ranks with three models weighted by
 their errors on inner folds. It won 9/10 local folds with a mean gain
 of 0.01477 and 4/6 V70 transfer checks. A simpler polynomial kernel
-blend scored slightly higher. V77 remains unsubmitted. The separate
+blend scored slightly higher. V77 scored **0.73** on Kaggle. The separate
 V20 registry comparison is documented in the report.
 
 ## V76 masked visit Transformer
