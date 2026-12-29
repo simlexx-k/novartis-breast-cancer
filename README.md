@@ -6,6 +6,13 @@ This [Kaggle notebook](novartis.ipynb) ranks patients by risk of earlier breast 
 
 The hybrid achieved a **mean C-index of 0.6456** on the original registry splits and **0.6417** on reshuffled splits. The clinical trial cohort contributes half of Kaggle's score and has no labeled examples in training. The model has no clinical validation.
 
+## V76 masked visit Transformer
+
+[V76](V76.md) learns to recover masked visit measurements before
+training on progression. Its trial blend won 7/10 folds against V70
+quick but only 3/10 against the simpler 52-feature blend. V76 remains
+unsubmitted. V70 remains the public baseline at 0.74.
+
 ## V75 conditional survival
 
 [V75](V75.md) fits separate survival models for year one, year two and
