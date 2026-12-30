@@ -6,6 +6,13 @@ This [Kaggle notebook](novartis.ipynb) ranks patients by risk of earlier breast 
 
 The hybrid achieved a **mean C-index of 0.6456** on the original registry splits and **0.6417** on reshuffled splits. The clinical trial cohort contributes half of Kaggle's score and has no labeled examples in training. The model has no clinical validation.
 
+## V82 clinical feature penalties
+
+[V82](V82.md) improved the trial ranking on the registry holdout from
+V70's 0.64069 to 0.66412. Against the stronger V79 linear control,
+it won all six single group exclusions and 14 of 20 additional folds.
+The gain was concentrated in year one. V70 leads publicly at **0.74**.
+
 ## V81 external cohort checks
 
 [V81](V81.md) matched registry patients by treatment and monitoring.
